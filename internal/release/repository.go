@@ -18,10 +18,13 @@ var ErrConflict = errors.New("resource already exists")
 type Repository interface {
 	ListApplications() []Application
 	CreateApplication(input CreateApplicationInput) (Application, error)
+	UpdateApplication(id string, input UpdateApplicationInput) (Application, error)
+	DeleteApplication(id string) error
 	GetApplication(id string) (ApplicationDetail, error)
 	ListReleases() []ReleaseListItem
 	CreateRelease(input CreateReleaseInput) (Release, error)
 	GetRelease(id string) (ReleaseListItem, error)
+	UpdateRelease(id string, input UpdateReleaseInput) (Release, error)
 	UpdateReleaseStatus(id string, status string) (Release, error)
 	GetSummary() DashboardSummary
 }
@@ -90,6 +93,50 @@ func (r *MemoryRepository) CreateApplication(input CreateApplicationInput) (Appl
 	return entity, nil
 }
 
+func (r *MemoryRepository) UpdateApplication(id string, input UpdateApplicationInput) (Application, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for index, entity := range r.applications {
+		if entity.ID != id {
+			continue
+		}
+
+		if hasApplicationSlugExcept(r.applications, input.Slug, id) {
+			return Application{}, ErrConflict
+		}
+
+		r.applications[index].Name = input.Name
+		r.applications[index].Slug = input.Slug
+		r.applications[index].Platform = input.Platform
+		r.applications[index].Description = input.Description
+
+		return r.applications[index], nil
+	}
+
+	return Application{}, ErrNotFound
+}
+
+func (r *MemoryRepository) DeleteApplication(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if hasReleaseForApplication(r.releases, id) {
+		return ErrConflict
+	}
+
+	for index, entity := range r.applications {
+		if entity.ID != id {
+			continue
+		}
+
+		r.applications = append(r.applications[:index], r.applications[index+1:]...)
+		return nil
+	}
+
+	return ErrNotFound
+}
+
 func (r *MemoryRepository) ListReleases() []ReleaseListItem {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -127,6 +174,33 @@ func (r *MemoryRepository) GetRelease(id string) (ReleaseListItem, error) {
 	defer r.mu.RUnlock()
 
 	return findReleaseItem(r.applications, r.releases, id)
+}
+
+func (r *MemoryRepository) UpdateRelease(id string, input UpdateReleaseInput) (Release, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for index, entity := range r.releases {
+		if entity.ID != id {
+			continue
+		}
+
+		if hasReleaseVersionExcept(r.releases, entity.ApplicationID, input.Version, input.Channel, id) {
+			return Release{}, ErrConflict
+		}
+
+		r.releases[index].Version = input.Version
+		r.releases[index].Channel = input.Channel
+		r.releases[index].BuildNumber = input.BuildNumber
+		r.releases[index].Notes = input.Notes
+		r.releases[index].FileName = input.FileName
+		r.releases[index].FileSize = input.FileSize
+		r.releases[index].Checksum = input.Checksum
+
+		return r.releases[index], nil
+	}
+
+	return Release{}, ErrNotFound
 }
 
 func (r *MemoryRepository) UpdateReleaseStatus(id string, status string) (Release, error) {
@@ -192,6 +266,62 @@ func (r *FileRepository) CreateApplication(input CreateApplicationInput) (Applic
 	return entity, nil
 }
 
+func (r *FileRepository) UpdateApplication(id string, input UpdateApplicationInput) (Application, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for index, entity := range r.state.Applications {
+		if entity.ID != id {
+			continue
+		}
+
+		if hasApplicationSlugExcept(r.state.Applications, input.Slug, id) {
+			return Application{}, ErrConflict
+		}
+
+		previous := r.state.Applications[index]
+		r.state.Applications[index].Name = input.Name
+		r.state.Applications[index].Slug = input.Slug
+		r.state.Applications[index].Platform = input.Platform
+		r.state.Applications[index].Description = input.Description
+
+		if err := r.saveLocked(); err != nil {
+			r.state.Applications[index] = previous
+			return Application{}, err
+		}
+
+		return r.state.Applications[index], nil
+	}
+
+	return Application{}, ErrNotFound
+}
+
+func (r *FileRepository) DeleteApplication(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if hasReleaseForApplication(r.state.Releases, id) {
+		return ErrConflict
+	}
+
+	for index, entity := range r.state.Applications {
+		if entity.ID != id {
+			continue
+		}
+
+		previous := slices.Clone(r.state.Applications)
+		r.state.Applications = append(r.state.Applications[:index], r.state.Applications[index+1:]...)
+		if err := r.saveLocked(); err != nil {
+			r.state.Applications = previous
+			return err
+		}
+
+		return nil
+	}
+
+	return ErrNotFound
+}
+
 func (r *FileRepository) ListReleases() []ReleaseListItem {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -233,6 +363,39 @@ func (r *FileRepository) GetRelease(id string) (ReleaseListItem, error) {
 	defer r.mu.RUnlock()
 
 	return findReleaseItem(r.state.Applications, r.state.Releases, id)
+}
+
+func (r *FileRepository) UpdateRelease(id string, input UpdateReleaseInput) (Release, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for index, entity := range r.state.Releases {
+		if entity.ID != id {
+			continue
+		}
+
+		if hasReleaseVersionExcept(r.state.Releases, entity.ApplicationID, input.Version, input.Channel, id) {
+			return Release{}, ErrConflict
+		}
+
+		previous := r.state.Releases[index]
+		r.state.Releases[index].Version = input.Version
+		r.state.Releases[index].Channel = input.Channel
+		r.state.Releases[index].BuildNumber = input.BuildNumber
+		r.state.Releases[index].Notes = input.Notes
+		r.state.Releases[index].FileName = input.FileName
+		r.state.Releases[index].FileSize = input.FileSize
+		r.state.Releases[index].Checksum = input.Checksum
+
+		if err := r.saveLocked(); err != nil {
+			r.state.Releases[index] = previous
+			return Release{}, err
+		}
+
+		return r.state.Releases[index], nil
+	}
+
+	return Release{}, ErrNotFound
 }
 
 func (r *FileRepository) UpdateReleaseStatus(id string, status string) (Release, error) {
@@ -508,9 +671,39 @@ func hasApplicationSlug(applications []Application, slug string) bool {
 	return false
 }
 
+func hasApplicationSlugExcept(applications []Application, slug string, exceptID string) bool {
+	for _, app := range applications {
+		if app.ID != exceptID && app.Slug == slug {
+			return true
+		}
+	}
+
+	return false
+}
+
 func hasReleaseVersion(releases []Release, applicationID string, version string, channel string) bool {
 	for _, release := range releases {
 		if release.ApplicationID == applicationID && release.Version == version && release.Channel == channel {
+			return true
+		}
+	}
+
+	return false
+}
+
+func hasReleaseVersionExcept(releases []Release, applicationID string, version string, channel string, exceptID string) bool {
+	for _, release := range releases {
+		if release.ID != exceptID && release.ApplicationID == applicationID && release.Version == version && release.Channel == channel {
+			return true
+		}
+	}
+
+	return false
+}
+
+func hasReleaseForApplication(releases []Release, applicationID string) bool {
+	for _, release := range releases {
+		if release.ApplicationID == applicationID {
 			return true
 		}
 	}

@@ -64,6 +64,13 @@ export interface CreateApplicationInput {
   description: string;
 }
 
+export interface UpdateApplicationInput {
+  name: string;
+  slug: string;
+  platform: string;
+  description: string;
+}
+
 export interface CreateReleaseInput {
   applicationId: string;
   version: string;
@@ -74,6 +81,16 @@ export interface CreateReleaseInput {
   fileSize: number;
   checksum: string;
   publishNow: boolean;
+}
+
+export interface UpdateReleaseInput {
+  version: string;
+  channel: string;
+  buildNumber: number;
+  notes: string;
+  fileName: string;
+  fileSize: number;
+  checksum: string;
 }
 
 export interface UpdateReleaseStatusInput {
@@ -101,6 +118,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
 
     throw new Error(message);
+  }
+
+  if (response.status === 204) {
+    return null as T;
   }
 
   const payload = (await response.json()) as ApiEnvelope<T>;
@@ -134,9 +155,29 @@ export function createApplication(input: CreateApplicationInput): Promise<Applic
   });
 }
 
+export function updateApplication(id: string, input: UpdateApplicationInput): Promise<Application> {
+  return request<Application>(`/api/v1/applications/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteApplication(id: string): Promise<void> {
+  await request<null>(`/api/v1/applications/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export function createRelease(input: CreateReleaseInput): Promise<Release> {
   return request<Release>('/api/v1/releases', {
     method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateRelease(id: string, input: UpdateReleaseInput): Promise<Release> {
+  return request<Release>(`/api/v1/releases/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(input),
   });
 }

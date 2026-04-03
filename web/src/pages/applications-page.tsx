@@ -157,9 +157,14 @@ export default function ApplicationsPage() {
         />
         <Card className="section-gap">
           <Typography.Paragraph className="page-intro">
-            如果你要继续扩展应用维度功能，下一步应该放这里：应用编辑、删除、负责人、渠道绑定、图标与安装说明。
+            右侧卡片适合做快速预览，完整的应用编辑、删除和版本核查已经放到应用详情页中处理。
           </Typography.Paragraph>
-          <Button type="link" className="inline-link-button" onClick={() => navigate(`/applications/${selectedApplicationId}`)}>
+          <Button
+            type="link"
+            className="inline-link-button"
+            disabled={!selectedApplicationId}
+            onClick={() => navigate(`/applications/${selectedApplicationId}`)}
+          >
             打开当前应用详情页
           </Button>
           <br />

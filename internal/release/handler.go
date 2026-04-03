@@ -61,6 +61,52 @@ func (h *Handler) CreateApplication(c *gin.Context) {
 	respond.JSONCreated(c, entity)
 }
 
+func (h *Handler) UpdateApplication(c *gin.Context) {
+	var input UpdateApplicationInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		respond.JSONError(c, http.StatusBadRequest, "invalid application payload")
+		return
+	}
+
+	entity, err := h.service.UpdateApplication(c.Param("id"), input)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			respond.JSONError(c, http.StatusNotFound, "application not found")
+			return
+		}
+
+		if errors.Is(err, ErrConflict) {
+			respond.JSONError(c, http.StatusConflict, "application slug already exists")
+			return
+		}
+
+		respond.JSONError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	respond.JSONSuccess(c, entity)
+}
+
+func (h *Handler) DeleteApplication(c *gin.Context) {
+	err := h.service.DeleteApplication(c.Param("id"))
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			respond.JSONError(c, http.StatusNotFound, "application not found")
+			return
+		}
+
+		if errors.Is(err, ErrConflict) {
+			respond.JSONError(c, http.StatusConflict, "application has releases and cannot be deleted")
+			return
+		}
+
+		respond.JSONError(c, http.StatusInternalServerError, "failed to delete application")
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
 func (h *Handler) ListReleases(c *gin.Context) {
 	respond.JSONSuccess(c, h.service.ListReleases())
 }
@@ -100,6 +146,32 @@ func (h *Handler) GetRelease(c *gin.Context) {
 		}
 
 		respond.JSONError(c, http.StatusInternalServerError, "failed to fetch release")
+		return
+	}
+
+	respond.JSONSuccess(c, entity)
+}
+
+func (h *Handler) UpdateRelease(c *gin.Context) {
+	var input UpdateReleaseInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		respond.JSONError(c, http.StatusBadRequest, "invalid release payload")
+		return
+	}
+
+	entity, err := h.service.UpdateRelease(c.Param("id"), input)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			respond.JSONError(c, http.StatusNotFound, "release not found")
+			return
+		}
+
+		if errors.Is(err, ErrConflict) {
+			respond.JSONError(c, http.StatusConflict, "release version already exists in channel")
+			return
+		}
+
+		respond.JSONError(c, http.StatusBadRequest, err.Error())
 		return
 	}
 

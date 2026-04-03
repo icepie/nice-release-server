@@ -16,15 +16,20 @@ import type {
   CreateReleaseInput,
   Release,
   Summary,
+  UpdateApplicationInput,
+  UpdateReleaseInput,
   UpdateReleaseStatusInput,
 } from '../api/client';
 import {
   createApplication,
   createRelease,
+  deleteApplication,
   fetchApplicationDetail,
   fetchApplications,
   fetchReleases,
   fetchSummary,
+  updateApplication,
+  updateRelease,
   updateReleaseStatus,
 } from '../api/client';
 
@@ -46,7 +51,10 @@ type ReleaseAdminContextValue = {
   loadAll: (preferredApplicationId?: string) => Promise<void>;
   loadApplicationDetail: (id: string) => Promise<void>;
   handleCreateApplication: (values: CreateApplicationInput) => Promise<Application>;
+  handleUpdateApplication: (id: string, values: UpdateApplicationInput) => Promise<Application>;
+  handleDeleteApplication: (id: string) => Promise<void>;
   handleCreateRelease: (values: CreateReleaseInput) => Promise<Release>;
+  handleUpdateRelease: (id: string, values: UpdateReleaseInput) => Promise<Release>;
   handleUpdateStatus: (releaseId: string, status: ReleaseStatus) => Promise<void>;
   handleBatchUpdateStatus: (releaseIds: string[], status: ReleaseStatus) => Promise<void>;
 };
@@ -148,6 +156,35 @@ export function ReleaseAdminProvider({ children }: PropsWithChildren) {
     [loadAll, message],
   );
 
+  const handleUpdateApplication = useCallback(
+    async (id: string, values: UpdateApplicationInput) => {
+      const updated = await updateApplication(id, values);
+      message.success('应用已更新');
+      await loadAll(updated.id);
+      return updated;
+    },
+    [loadAll, message],
+  );
+
+  const handleDeleteApplication = useCallback(
+    async (id: string) => {
+      await deleteApplication(id);
+      message.success('应用已删除');
+      await loadAll();
+    },
+    [loadAll, message],
+  );
+
+  const handleUpdateRelease = useCallback(
+    async (id: string, values: UpdateReleaseInput) => {
+      const updated = await updateRelease(id, values);
+      message.success('版本已更新');
+      await loadAll(updated.applicationId);
+      return updated;
+    },
+    [loadAll, message],
+  );
+
   const handleUpdateStatus = useCallback(
     async (releaseId: string, status: ReleaseStatus) => {
       await updateReleaseStatus(releaseId, { status });
@@ -204,7 +241,10 @@ export function ReleaseAdminProvider({ children }: PropsWithChildren) {
       loadAll,
       loadApplicationDetail,
       handleCreateApplication,
+      handleUpdateApplication,
+      handleDeleteApplication,
       handleCreateRelease,
+      handleUpdateRelease,
       handleUpdateStatus,
       handleBatchUpdateStatus,
     }),
@@ -222,7 +262,10 @@ export function ReleaseAdminProvider({ children }: PropsWithChildren) {
       loadAll,
       loadApplicationDetail,
       handleCreateApplication,
+      handleUpdateApplication,
+      handleDeleteApplication,
       handleCreateRelease,
+      handleUpdateRelease,
       handleUpdateStatus,
       handleBatchUpdateStatus,
     ],

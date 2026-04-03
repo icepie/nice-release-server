@@ -37,9 +37,12 @@ func NewRouter(cfg config.Config, releaseHandler *release.Handler) *gin.Engine {
 		api.GET("/applications", releaseHandler.ListApplications)
 		api.GET("/applications/:id", releaseHandler.GetApplication)
 		api.POST("/applications", releaseHandler.CreateApplication)
+		api.PUT("/applications/:id", releaseHandler.UpdateApplication)
+		api.DELETE("/applications/:id", releaseHandler.DeleteApplication)
 		api.GET("/releases", releaseHandler.ListReleases)
 		api.POST("/releases", releaseHandler.CreateRelease)
 		api.GET("/releases/:id", releaseHandler.GetRelease)
+		api.PUT("/releases/:id", releaseHandler.UpdateRelease)
 		api.PATCH("/releases/:id/status", releaseHandler.UpdateReleaseStatus)
 	}
 

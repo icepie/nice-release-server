@@ -41,6 +41,13 @@ type CreateApplicationInput struct {
 	Description string `json:"description"`
 }
 
+type UpdateApplicationInput struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Platform    string `json:"platform"`
+	Description string `json:"description"`
+}
+
 type CreateReleaseInput struct {
 	ApplicationID string `json:"applicationId"`
 	Version       string `json:"version"`
@@ -51,6 +58,16 @@ type CreateReleaseInput struct {
 	FileSize      int64  `json:"fileSize"`
 	Checksum      string `json:"checksum"`
 	PublishNow    bool   `json:"publishNow"`
+}
+
+type UpdateReleaseInput struct {
+	Version     string `json:"version"`
+	Channel     string `json:"channel"`
+	BuildNumber int    `json:"buildNumber"`
+	Notes       string `json:"notes"`
+	FileName    string `json:"fileName"`
+	FileSize    int64  `json:"fileSize"`
+	Checksum    string `json:"checksum"`
 }
 
 type ReleaseListItem struct {

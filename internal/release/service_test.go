@@ -1,6 +1,9 @@
 package release
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestCreateReleaseRequiresBuildNumber(t *testing.T) {
 	service := NewService(NewMemoryRepository())
@@ -67,6 +70,74 @@ func TestCreateApplicationRejectsDuplicateSlug(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected duplicate slug error")
+	}
+}
+
+func TestUpdateApplicationNormalizesFields(t *testing.T) {
+	service := NewService(NewMemoryRepository())
+
+	entity, err := service.UpdateApplication("app_001", UpdateApplicationInput{
+		Name:        " Nice Desktop Pro ",
+		Slug:        " Nice Desktop Pro ",
+		Platform:    "Windows",
+		Description: " 主发行桌面客户端 ",
+	})
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+
+	if entity.Name != "Nice Desktop Pro" {
+		t.Fatalf("expected trimmed name, got %q", entity.Name)
+	}
+
+	if entity.Slug != "nice-desktop-pro" {
+		t.Fatalf("expected normalized slug, got %q", entity.Slug)
+	}
+
+	if entity.Platform != "windows" {
+		t.Fatalf("expected normalized platform, got %q", entity.Platform)
+	}
+}
+
+func TestDeleteApplicationRejectsWhenReleasesExist(t *testing.T) {
+	service := NewService(NewMemoryRepository())
+
+	err := service.DeleteApplication("app_001")
+	if err == nil {
+		t.Fatal("expected conflict error")
+	}
+
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("expected ErrConflict, got %v", err)
+	}
+}
+
+func TestUpdateReleaseUpdatesMetadata(t *testing.T) {
+	service := NewService(NewMemoryRepository())
+
+	entity, err := service.UpdateRelease("rel_002", UpdateReleaseInput{
+		Version:     "2.0.0-beta.3",
+		Channel:     "BETA",
+		BuildNumber: 2003,
+		Notes:       " 新的 Beta 版本 ",
+		FileName:    " nice-mobile-2.0.0-beta.3.apk ",
+		FileSize:    88340031,
+		Checksum:    " abcd1234 ",
+	})
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+
+	if entity.Version != "2.0.0-beta.3" {
+		t.Fatalf("expected updated version, got %q", entity.Version)
+	}
+
+	if entity.Channel != "beta" {
+		t.Fatalf("expected normalized channel, got %q", entity.Channel)
+	}
+
+	if entity.FileName != "nice-mobile-2.0.0-beta.3.apk" {
+		t.Fatalf("expected trimmed file name, got %q", entity.FileName)
 	}
 }
 

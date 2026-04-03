@@ -26,21 +26,69 @@ func (s *Service) GetApplication(id string) (ApplicationDetail, error) {
 }
 
 func (s *Service) CreateApplication(input CreateApplicationInput) (Application, error) {
+	normalized, err := s.validateApplicationInput(UpdateApplicationInput{
+		Name:        input.Name,
+		Slug:        input.Slug,
+		Platform:    input.Platform,
+		Description: input.Description,
+	})
+	if err != nil {
+		return Application{}, err
+	}
+
+	return s.repository.CreateApplication(CreateApplicationInput{
+		Name:        normalized.Name,
+		Slug:        normalized.Slug,
+		Platform:    normalized.Platform,
+		Description: normalized.Description,
+	})
+}
+
+func (s *Service) UpdateApplication(id string, input UpdateApplicationInput) (Application, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Application{}, errors.New("application id is required")
+	}
+
+	normalized, err := s.validateApplicationInput(input)
+	if err != nil {
+		return Application{}, err
+	}
+
+	return s.repository.UpdateApplication(id, normalized)
+}
+
+func (s *Service) DeleteApplication(id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errors.New("application id is required")
+	}
+
+	return s.repository.DeleteApplication(id)
+}
+
+func normalizeApplicationInput(input UpdateApplicationInput) UpdateApplicationInput {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Slug = normalizeSlug(input.Slug)
 	input.Platform = strings.TrimSpace(strings.ToLower(input.Platform))
 	input.Description = strings.TrimSpace(input.Description)
 
+	return input
+}
+
+func (s *Service) validateApplicationInput(input UpdateApplicationInput) (UpdateApplicationInput, error) {
+	input = normalizeApplicationInput(input)
+
 	switch {
 	case input.Name == "":
-		return Application{}, errors.New("application name is required")
+		return UpdateApplicationInput{}, errors.New("application name is required")
 	case input.Slug == "":
-		return Application{}, errors.New("application slug is required")
+		return UpdateApplicationInput{}, errors.New("application slug is required")
 	case input.Platform == "":
-		return Application{}, errors.New("application platform is required")
+		return UpdateApplicationInput{}, errors.New("application platform is required")
 	}
 
-	return s.repository.CreateApplication(input)
+	return input, nil
 }
 
 func (s *Service) ListReleases() []ReleaseListItem {
@@ -48,24 +96,30 @@ func (s *Service) ListReleases() []ReleaseListItem {
 }
 
 func (s *Service) CreateRelease(input CreateReleaseInput) (Release, error) {
-	input.ApplicationID = strings.TrimSpace(input.ApplicationID)
-	input.Version = strings.TrimSpace(input.Version)
-	input.Channel = strings.TrimSpace(strings.ToLower(input.Channel))
-	input.Notes = strings.TrimSpace(input.Notes)
-	input.FileName = strings.TrimSpace(input.FileName)
-	input.Checksum = strings.TrimSpace(input.Checksum)
+	normalized, err := s.validateReleaseInput(UpdateReleaseInput{
+		Version:     input.Version,
+		Channel:     input.Channel,
+		BuildNumber: input.BuildNumber,
+		Notes:       input.Notes,
+		FileName:    input.FileName,
+		FileSize:    input.FileSize,
+		Checksum:    input.Checksum,
+	})
+	if err != nil {
+		return Release{}, err
+	}
 
-	switch {
-	case input.ApplicationID == "":
+	input.ApplicationID = strings.TrimSpace(input.ApplicationID)
+	input.Version = normalized.Version
+	input.Channel = normalized.Channel
+	input.BuildNumber = normalized.BuildNumber
+	input.Notes = normalized.Notes
+	input.FileName = normalized.FileName
+	input.FileSize = normalized.FileSize
+	input.Checksum = normalized.Checksum
+
+	if input.ApplicationID == "" {
 		return Release{}, errors.New("application id is required")
-	case input.Version == "":
-		return Release{}, errors.New("release version is required")
-	case input.Channel == "":
-		return Release{}, errors.New("release channel is required")
-	case input.FileName == "":
-		return Release{}, errors.New("release file name is required")
-	case input.BuildNumber <= 0:
-		return Release{}, errors.New("build number must be greater than 0")
 	}
 
 	return s.repository.CreateRelease(input)
@@ -73,6 +127,20 @@ func (s *Service) CreateRelease(input CreateReleaseInput) (Release, error) {
 
 func (s *Service) GetRelease(id string) (ReleaseListItem, error) {
 	return s.repository.GetRelease(strings.TrimSpace(id))
+}
+
+func (s *Service) UpdateRelease(id string, input UpdateReleaseInput) (Release, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Release{}, errors.New("release id is required")
+	}
+
+	normalized, err := s.validateReleaseInput(input)
+	if err != nil {
+		return Release{}, err
+	}
+
+	return s.repository.UpdateRelease(id, normalized)
 }
 
 func (s *Service) UpdateReleaseStatus(id string, input UpdateReleaseStatusInput) (Release, error) {
@@ -114,4 +182,25 @@ func normalizeSlug(value string) string {
 	}
 
 	return strings.Trim(builder.String(), "-")
+}
+
+func (s *Service) validateReleaseInput(input UpdateReleaseInput) (UpdateReleaseInput, error) {
+	input.Version = strings.TrimSpace(input.Version)
+	input.Channel = strings.TrimSpace(strings.ToLower(input.Channel))
+	input.Notes = strings.TrimSpace(input.Notes)
+	input.FileName = strings.TrimSpace(input.FileName)
+	input.Checksum = strings.TrimSpace(input.Checksum)
+
+	switch {
+	case input.Version == "":
+		return UpdateReleaseInput{}, errors.New("release version is required")
+	case input.Channel == "":
+		return UpdateReleaseInput{}, errors.New("release channel is required")
+	case input.FileName == "":
+		return UpdateReleaseInput{}, errors.New("release file name is required")
+	case input.BuildNumber <= 0:
+		return UpdateReleaseInput{}, errors.New("build number must be greater than 0")
+	}
+
+	return input, nil
 }
